@@ -15,8 +15,7 @@ and this project adheres to
 
 ### Fix
 
-- avoid colliding NACL rule numbers for multiple VPC peers (DEV-421) (#20)
-- avoid colliding NACL rule numbers for multiple VPC peers
+- Avoid colliding NACL rule numbers for multiple VPC peers (DEV-421) (#20)
 
 ## 1.2.1 (2026-07-24)
 
