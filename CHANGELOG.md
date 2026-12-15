@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.0.0 (2026-12-15)
+
+### BREAKING CHANGE
+
+- aws_route.peer instance keys change from
+"<peer>-<route-table-id>" to "<peer>-<index>". Deployments that already have
+peers configured must run tofu state mv on every peering route before the
+first plan against this version. Letting the routes recreate instead risks
+RouteAlreadyExists, because OpenTofu starts the creates before the destroys
+finish and the provider rejects a create while the old route is still there.
+scripts/migrate-peer-route-keys.py generates the move commands from state.
+
+### Fix
+
+- Add opt-in index keys for peering routes. (#18)
+
 ## 1.3.0 (2026-11-23)
 
 ### Feat
