@@ -77,6 +77,20 @@ peers = {
 }
 ```
 
+#### Routes for new peered VPCs
+
+By default, each peering route is keyed by its route table ID. Those IDs don't
+exist until the VPC has been created, so a new deployment that sets `peers`
+fails to plan with `Invalid for_each argument`. Set `peer_route_index_keys =
+true` on new deployments to key the routes by route table index instead.
+
+Don't change `peer_route_index_keys` on an existing deployment without moving
+the routes in state first. Moving each route from `"<peer>-<route-table-id>"`
+to `"<peer>-<index>"`, where the index is that table's position in
+`aws_route_table.private`, gives a plan with no changes. Without the move,
+OpenTofu creates the new routes before the old ones are gone, and AWS rejects
+a duplicate route, so the apply can fail with the old routes already deleted.
+
 ### Endpoints
 
 By default, this module creates the following VPC endpoints:
@@ -138,6 +152,7 @@ resource_endpoints = {
 | additional_interface_endpoints | Interface endpoint service names to create in addition to the defaults.                                                                                          | `list`   | `[]`    | no       |
 | log_retention_period           | Retention period for flow logs, in days.                                                                                                                         | `string` | 30      | no       |
 | environment                    | Environment for the project.                                                                                                                                     | `string` | `"dev"` | no       |
+| peer_route_index_keys          | Key peering routes by route table index so a new VPC with peers can plan. See [Routes for new peered VPCs](#routes-for-new-peered-vpcs).                         | `bool`   | `false` | no       |
 | peers                          | List of VPC peering connections.                                                                                                                                 | `map`    | `{}`    | no       |
 | [resource_endpoints]           | VPC Lattice resource endpoints to create, keyed by name. Ingress to each endpoint is allowed only on the listed ports from the listed CIDRs and security groups. | `map`    | `{}`    | no       |
 | [resource_gateway]             | Create a VPC Lattice resource gateway in the private subnets. Egress from the gateway is limited to the given ports and CIDRs. Disabled when `null`.             | `object` | `null`  | no       |

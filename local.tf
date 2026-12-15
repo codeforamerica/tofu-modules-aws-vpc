@@ -70,21 +70,20 @@ locals {
     }
   ]
 
-  # Create a set of peering routes based on the provided peers and the created
-  # private route tables.
-  peer_cidrs = [
-    for key, value in var.peers : {
-      key  = key
-      cidr = value.cidr
+  private_route_table_indexes = range(length(module.vpc.private_route_table_ids))
+
+  # Create a route for each peer in each private route table. Keys use the
+  # route table ID by default, which isn't known until the VPC has been
+  # created. Setting peer_route_index_keys uses the route table's position in
+  # the list instead, which is known at plan time.
+  peer_routes = {
+    for pair in setproduct(keys(var.peers), local.private_route_table_indexes) :
+    "${pair[0]}-${var.peer_route_index_keys ? pair[1] : module.vpc.private_route_table_ids[pair[1]]}" => {
+      cidr        = var.peers[pair[0]].cidr
+      peer        = pair[0]
+      table_index = pair[1]
     }
-  ]
-  peer_routes = [
-    for pair in setproduct(local.peer_cidrs, module.vpc.private_route_table_ids) : {
-      cidr     = pair[0].cidr
-      key      = pair[0].key
-      table_id = pair[1]
-    }
-  ]
+  }
 
   # Build the egress rules for the resource gateway.
   resource_gateway_rules = var.resource_gateway == null ? {} : {
