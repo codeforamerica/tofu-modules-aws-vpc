@@ -72,12 +72,13 @@ locals {
 
   private_route_table_indexes = range(length(module.vpc.private_route_table_ids))
 
-  # Create a route for each peer in each private route table. The keys are
-  # built from the peer name and the route table's position in the list, since
-  # the route table IDs themselves aren't known until the VPC has been created.
+  # Create a route for each peer in each private route table. Keys use the
+  # route table ID by default, which isn't known until the VPC has been
+  # created. Setting peer_route_index_keys uses the route table's position in
+  # the list instead, which is known at plan time.
   peer_routes = {
     for pair in setproduct(keys(var.peers), local.private_route_table_indexes) :
-    "${pair[0]}-${pair[1]}" => {
+    "${pair[0]}-${var.peer_route_index_keys ? pair[1] : module.vpc.private_route_table_ids[pair[1]]}" => {
       cidr        = var.peers[pair[0]].cidr
       peer        = pair[0]
       table_index = pair[1]

@@ -77,30 +77,19 @@ peers = {
 }
 ```
 
-#### Upgrading peered VPCs to 2.0.0
+#### Routes for new peered VPCs
 
-Version 2.0.0 changed the `for_each` key on `aws_route.peer` from
-`"<peer>-<route-table-id>"` to `"<peer>-<route-table-index>"`, so that a new
-deployment can plan before its route tables exist. If you already have `peers`
-configured, move the state entries before the first plan against 2.0.0.
+By default, each peering route is keyed by its route table ID. Those IDs don't
+exist until the VPC has been created, so a new deployment that sets `peers`
+fails to plan with `Invalid for_each argument`. Set `peer_route_index_keys =
+true` on new deployments to key the routes by route table index instead.
 
-```bash
-# After pointing the module source at 2.0.0
-tofu init
-python3 .terraform/modules/<module name>/scripts/migrate-peer-route-keys.py        # review the commands
-python3 .terraform/modules/<module name>/scripts/migrate-peer-route-keys.py | sh   # run them
-tofu plan                                                                         # should report no changes
-```
-
-The script only reads state and prints `tofu state mv` commands, so it is safe
-to run first and look at the output. Pass `--binary terraform` if the
-configuration runs on Terraform.
-
-Skipping the move does not simply drop the routes for the length of the apply.
-OpenTofu places no ordering edge between the old and new instances, so the
-creates start before the destroys finish, and the AWS provider rejects a
-`CreateRoute` while a route for that destination is still present. Losing that
-race leaves the apply errored with the old routes already deleted.
+Don't change `peer_route_index_keys` on an existing deployment without moving
+the routes in state first. Moving each route from `"<peer>-<route-table-id>"`
+to `"<peer>-<index>"`, where the index is that table's position in
+`aws_route_table.private`, gives a plan with no changes. Without the move,
+OpenTofu creates the new routes before the old ones are gone, and AWS rejects
+a duplicate route, so the apply can fail with the old routes already deleted.
 
 ### Endpoints
 
@@ -163,6 +152,7 @@ resource_endpoints = {
 | additional_interface_endpoints | Interface endpoint service names to create in addition to the defaults.                                                                                          | `list`   | `[]`    | no       |
 | log_retention_period           | Retention period for flow logs, in days.                                                                                                                         | `string` | 30      | no       |
 | environment                    | Environment for the project.                                                                                                                                     | `string` | `"dev"` | no       |
+| peer_route_index_keys          | Key peering routes by route table index so a new VPC with peers can plan. See [Routes for new peered VPCs](#routes-for-new-peered-vpcs).                         | `bool`   | `false` | no       |
 | peers                          | List of VPC peering connections.                                                                                                                                 | `map`    | `{}`    | no       |
 | [resource_endpoints]           | VPC Lattice resource endpoints to create, keyed by name. Ingress to each endpoint is allowed only on the listed ports from the listed CIDRs and security groups. | `map`    | `{}`    | no       |
 | [resource_gateway]             | Create a VPC Lattice resource gateway in the private subnets. Egress from the gateway is limited to the given ports and CIDRs. Disabled when `null`.             | `object` | `null`  | no       |

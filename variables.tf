@@ -36,6 +36,16 @@ variable "logging_key_id" {
   description = "KMS key ID for encrypting logs."
 }
 
+variable "peer_route_index_keys" {
+  type        = bool
+  description = <<-EOT
+    Key peering routes by route table index instead of route table ID, so a new
+    VPC with peers can plan before its route tables exist. Changing this on an
+    existing deployment requires moving the routes in state first.
+    EOT
+  default     = false
+}
+
 variable "peers" {
   type = map(object({
     account_id = string
