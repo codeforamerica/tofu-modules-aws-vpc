@@ -30,6 +30,7 @@ locals {
       "ecr.api",
       "ecr.dkr",
       "guardduty-data",
+      "secretsmanager",
       "ssm",
       "ssm-contacts",
       "ssm-incidents",
@@ -46,25 +47,26 @@ locals {
     }
   }
 
-  # Define inbound and outbound ACL rules for any peering connections.
+  # Define inbound and outbound ACL rules for any peering connections. Rule
+  # numbers are offset by index so multiple peers don't collide.
   peer_inbound_acls = [
-    for peer in var.peers : {
+    for index, peer in values(var.peers) : {
       action      = "allow"
       cidr_block  = peer.cidr
-      from_port   = 0
-      protocol    = -1
-      rule_number = 200
-      to_port     = 0
+      from_port   = peer.from_port
+      protocol    = peer.protocol
+      rule_number = 200 + index
+      to_port     = peer.to_port
     }
   ]
   peer_outbound_acls = [
-    for peer in var.peers : {
+    for index, peer in values(var.peers) : {
       action      = "allow"
       cidr_block  = peer.cidr
-      from_port   = 0
-      protocol    = -1
-      rule_number = 200
-      to_port     = 0
+      from_port   = peer.from_port
+      protocol    = peer.protocol
+      rule_number = 200 + index
+      to_port     = peer.to_port
     }
   ]
 
@@ -81,4 +83,38 @@ locals {
       table_index = pair[1]
     }
   }
+
+  # Build the egress rules for the resource gateway.
+  resource_gateway_rules = var.resource_gateway == null ? {} : {
+    for rule in setproduct(range(length(var.resource_gateway.cidrs)), var.resource_gateway.ports) :
+    "${rule[0]}:${rule[1]}" => {
+      cidr = var.resource_gateway.cidrs[rule[0]]
+      port = rule[1]
+    }
+  }
+
+  # Flatten the allowed CIDRs, security groups, and ports for each resource
+  # endpoint into a map of ingress rules.
+  resource_endpoint_rules = merge([
+    for name, endpoint in var.resource_endpoints : merge(
+      {
+        for rule in setproduct(range(length(endpoint.cidrs)), endpoint.ports) :
+        "${name}/cidr/${rule[0]}:${rule[1]}" => {
+          endpoint          = name
+          cidr              = endpoint.cidrs[rule[0]]
+          security_group_id = null
+          port              = rule[1]
+        }
+      },
+      {
+        for rule in setproduct(range(length(endpoint.security_group_ids)), endpoint.ports) :
+        "${name}/sg/${rule[0]}:${rule[1]}" => {
+          endpoint          = name
+          cidr              = null
+          security_group_id = endpoint.security_group_ids[rule[0]]
+          port              = rule[1]
+        }
+      }
+    )
+  ]...)
 }

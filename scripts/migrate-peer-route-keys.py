@@ -13,11 +13,13 @@ before the destroys finish, and the AWS provider rejects a CreateRoute while a
 route for that destination is still present. A losing race leaves the apply
 errored with the old routes already deleted.
 
-Run this from the config directory, after `tofu init` and before bumping the
-module ref. It reads state and prints commands. It never modifies anything.
+Run this from the config directory, after bumping the module ref to 2.0.0 and
+running `tofu init`, and before the first plan. It reads state and prints
+commands. It never modifies anything.
 
-    ./migrate-peer-route-keys.py                 # print the commands
-    ./migrate-peer-route-keys.py | sh            # run them
+    SCRIPT=.terraform/modules/<module name>/scripts/migrate-peer-route-keys.py
+    python3 "$SCRIPT"                    # print the commands
+    python3 "$SCRIPT" | sh               # run them
 
 Use --binary terraform if the config is on Terraform instead of OpenTofu.
 """
