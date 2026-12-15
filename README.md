@@ -15,7 +15,7 @@ and private subnets, you could use the following configuration:
 
 ```hcl
 module "vpc" {
-  source = "github.com/codeforamerica/tofu-modules-aws-vpc?ref=2.0.0"
+  source = "github.com/codeforamerica/tofu-modules-aws-vpc?ref=1.3.1"
 
   project        = "my-project"
   environment    = "dev"
